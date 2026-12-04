@@ -4,11 +4,17 @@
     <field id="itemContent" type="node" onChange="onContent" />
     <field id="width" type="float" onChange="onLayout" />
     <field id="height" type="float" onChange="onLayout" />
+    <field id="focusPercent" type="float" onChange="onFocus" />
+    <field id="gridHasFocus" type="boolean" onChange="onFocus" />
   </interface>
   <script type="text/brightscript" uri="pkg:/components/VideoCard.brs" />
   <children>
-    <Rectangle id="placeholder" color="0x272727FF" />
+    <Rectangle id="placeholder" color="0x2B3438FF" />
     <Poster id="thumb" loadDisplayMode="scaleToZoom" />
-    <Poster id="title" />
+    <Group id="focusMarks" opacity="0">
+      <Poster id="ring" uri="pkg:/images/ui/ring.9.png" blendColor="0x4CC9DBFF" />
+      <Poster id="badge" width="64" height="64" />
+    </Group>
+    <Poster id="title" loadDisplayMode="scaleToFit" />
   </children>
 </component>

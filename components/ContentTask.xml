@@ -6,8 +6,11 @@
     <field id="content" type="node" />
     <field id="nextPath" type="string" />
     <field id="version" type="string" />
+    <!-- True when the file came from the network, not a saved or bundled copy -->
+    <field id="isLive" type="boolean" />
     <field id="done" type="boolean" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="pkg:/components/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/FeedValidation.brs" />
   <script type="text/brightscript" uri="pkg:/components/ContentTask.brs" />
 </component>

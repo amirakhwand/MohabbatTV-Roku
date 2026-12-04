@@ -1,6 +1,6 @@
 # MohabbatTV for Roku
 
-A Roku app laid out like the [@mohabbattv](https://www.youtube.com/@mohabbattv) YouTube channel, with Videos, Live, Shorts and Playlists tabs. Selecting a video opens it in the official YouTube app on the Roku.
+A Roku app laid out like the [@mohabbattv](https://www.youtube.com/@mohabbattv) YouTube channel, with Videos, Live, Short clips and Playlists tabs. Selecting a video opens it in the official YouTube app on the Roku.
 
 ## How updates work
 
@@ -8,7 +8,7 @@ A Roku app laid out like the [@mohabbattv](https://www.youtube.com/@mohabbattv) 
 YouTube API -> scheduled GitHub job -> published data files -> Roku app
 ```
 
-Every 15 minutes, a GitHub job asks YouTube for the newest upload. If it has changed, the job rebuilds the data files. The job also does a full rebuild once a day to pick up renamed videos and playlist changes. The app loads fresh data when it starts and checks again every 5 minutes while open. GitHub can delay scheduled jobs, so allow up to about an hour for a new video to appear.
+A GitHub job, scheduled every 15 minutes, asks YouTube for the newest upload. If it has changed, the job rebuilds the data files. The job also does a full rebuild once a day to pick up renamed videos and playlist changes. The app loads fresh data when it starts and checks again every 5 minutes while open. GitHub skips most scheduled runs: in November 2026 the job ran about 3 times a day, typically 7 hours apart and once 26 hours apart. To publish a new video right away, open **Actions > Sync YouTube channel > Run workflow**.
 
 If the data can't be reached, the app shows its last saved copy, or the list bundled with it.
 
@@ -44,19 +44,18 @@ Until this is set, the app only shows its bundled list and never updates.
 ### 4. Install on your Roku
 
 1. On the Roku remote, press **Home 3 times, Up 2 times, Right, Left, Right, Left, Right**, then enable the developer installer and set a password.
-2. In **Settings > System > Advanced system settings > Control by mobile apps**, make sure network access isn't turned off or limited. The app uses this to open YouTube.
-3. Make sure the YouTube app is installed on the Roku.
-4. Run:
+2. Make sure the YouTube app is installed on the Roku.
+3. In Terminal, run this with your Roku's own address (**Settings > Network > About**). It asks for the developer password:
 
 ```bash
-ROKU_IP=192.168.1.50 ROKU_PASSWORD=your-dev-password scripts/install.sh
+ROKU_IP=192.168.1.50 scripts/install.sh
 ```
 
 A Roku holds one developer app at a time. This install method is for your own devices, not for other viewers.
 
 ## Publishing on the Roku store
 
-This build isn't suitable for the store. Roku's certification rules are reported to forbid one app opening another this way. A store version would need to play videos inside the app, from files you host outside YouTube.
+This build isn't suitable for the store. It opens YouTube with `roAppManager.LaunchApp`, which Roku no longer documents and is reported to block in store apps. A future Roku update could also stop it working. A store version would need to play videos inside the app, from files you host outside YouTube.
 
 ## Project layout
 
@@ -69,4 +68,6 @@ This build isn't suitable for the store. Roku's certification rules are reported
 
 To refresh the bundled list, run `python sync/snapshot_public.py data`, then rebuild the app.
 
-The Vazirmatn font is used under the SIL Open Font License (`sync/fonts/OFL.txt`).
+To change the Persian labels or icons, edit `sync/make_ui_images.py` and run `python sync/make_ui_images.py images/ui`.
+
+Icons are from Lucide under the ISC License (`sync/icons/LICENSE`). The Vazirmatn font is used under the SIL Open Font License (`sync/fonts/OFL.txt`).

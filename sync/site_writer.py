@@ -19,8 +19,8 @@ from pathlib import Path
 from titles import render_text
 
 PAGE_SIZE = 60
-CARD = {"width": 420, "height": 92, "size": 30}
-SHORT_CARD = {"width": 270, "height": 92, "size": 26}
+CARD = {"width": 408, "height": 92, "size": 30}
+SHORT_CARD = {"width": 320, "height": 92, "size": 30}
 RENDER_VERSION = "1"
 
 

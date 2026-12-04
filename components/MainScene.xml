@@ -2,25 +2,46 @@
 <component name="MainScene" extends="Scene">
   <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
   <children>
-    <Rectangle width="1920" height="1080" color="0x0F0F0FFF" />
+    <Rectangle width="1920" height="1080" color="0x0B0E10FF" />
+    <!-- Two layers, so one picture can fade into the next. Decoding at 32px wide
+         and stretching to full screen gives a soft blur. -->
+    <Poster id="backdrop0" loadWidth="32" loadHeight="24" loadDisplayMode="limitSize" opacity="0" />
+    <Poster id="backdrop1" loadWidth="32" loadHeight="24" loadDisplayMode="limitSize" opacity="0" />
+    <Poster uri="pkg:/images/ui/shade.png" width="1920" height="1080" />
+    <Animation id="backdropFade" duration="0.25" easeFunction="outCubic">
+      <FloatFieldInterpolator id="fadeIn" key="[0,1]" keyValue="[0,1]" />
+      <FloatFieldInterpolator id="fadeOut" key="[0,1]" keyValue="[1,0]" />
+    </Animation>
 
-    <Poster uri="pkg:/images/banner.jpg" width="1920" height="150" loadDisplayMode="scaleToZoom" />
-    <Poster uri="pkg:/images/avatar.png" width="120" height="120" translation="[75,90]" />
-    <Label text="MohabbatTV" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" translation="[215,160]" />
-    <Label text="@mohabbattv" font="font:SmallSystemFont" color="0xAAAAAAFF" translation="[215,208]" />
+    <Poster uri="pkg:/images/avatar.png" width="88" height="88" translation="[96,56]" />
+    <Label text="MohabbatTV" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" translation="[204,62]" />
+    <Label text="@mohabbattv" font="font:SmallestSystemFont" color="0xC8D0D3FF" translation="[204,106]" />
 
-    <Group translation="[75,245]">
-      <Rectangle id="tabUnderline" width="280" height="4" color="0xFFFFFFFF" translation="[0,62]" />
-      <Poster id="tab0" uri="pkg:/images/ui/tab_videos.png" width="280" height="60" translation="[0,0]" />
-      <Poster id="tab1" uri="pkg:/images/ui/tab_live.png" width="280" height="60" translation="[300,0]" />
-      <Poster id="tab2" uri="pkg:/images/ui/tab_shorts.png" width="280" height="60" translation="[600,0]" />
-      <Poster id="tab3" uri="pkg:/images/ui/tab_playlists.png" width="280" height="60" translation="[900,0]" />
+    <Group id="tabBar" translation="[536,64]" />
+    <Group id="playlistHeader" visible="false">
+      <Poster uri="pkg:/images/ui/back_hint.png" width="200" height="72" translation="[536,64]" blendColor="0xC8D0D3FF" />
+      <!-- Card titles are 408x92. Drawing one at 1.2x makes it the heading. -->
+      <Poster id="playlistTitle" width="490" height="110" translation="[1266,71]" />
+      <Poster uri="pkg:/images/ui/playlist.png" width="48" height="48" translation="[1776,76]" />
     </Group>
 
-    <MarkupGrid id="grid" itemComponentName="VideoCard" translation="[75,335]" />
+    <!-- Takes focus while the tabs are active. The scene itself can't take focus
+         back from the grid inside it. Keys pass from here up to the scene. -->
+    <Group id="keyHolder" focusable="true" />
+    <MarkupGrid id="grid" itemComponentName="VideoCard" translation="[96,208]" drawFocusFeedback="false" vertFocusAnimationStyle="floatingFocus" />
+    <Group id="skeleton" translation="[96,208]" visible="false" />
+    <Poster id="message" width="1200" height="260" translation="[360,420]" visible="false" />
+    <Poster id="more" uri="pkg:/images/ui/more.png" width="48" height="48" translation="[936,952]" visible="false" />
 
-    <Poster id="error" uri="pkg:/images/ui/error_youtube.png" width="1500" height="70" translation="[210,960]" visible="false" />
-    <Timer id="errorTimer" duration="6" />
+    <Group id="toast" translation="[460,930]" visible="false">
+      <Poster uri="pkg:/images/ui/pill.9.png" width="1000" height="88" blendColor="0x2B3438FF" />
+      <Poster id="toastText" width="1000" height="88" />
+    </Group>
+
+    <Timer id="skeletonTimer" duration="0.3" />
+    <Timer id="backdropTimer" duration="0.4" />
+    <Timer id="toastTimer" duration="12" />
+    <Timer id="holdTimer" />
     <!-- Checks for changes while the app stays open. Starting the app always loads fresh data. -->
     <Timer id="pollTimer" duration="300" repeat="true" />
   </children>

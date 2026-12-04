@@ -8,6 +8,7 @@ end sub
 sub load()
     source = readBestCopy(m.top.path)
     if source <> invalid
+        m.top.isLive = source.isLive
         data = source.data
         if data.version <> invalid then m.top.version = data.version
         if data.items <> invalid
@@ -27,23 +28,21 @@ function readBestCopy(path as string) as object
         data = parseObject(text)
         if data <> invalid
             WriteAsciiFile(cacheFile, text)
-            return { data: data, base: base }
+            return { data: data, base: base, isLive: true }
         end if
 
         data = parseObject(ReadAsciiFile(cacheFile))
-        if data <> invalid then return { data: data, base: base }
+        if data <> invalid then return { data: data, base: base, isLive: false }
     end if
 
     data = parseObject(ReadAsciiFile("pkg:/data/" + path))
-    if data <> invalid then return { data: data, base: "pkg:/data/" }
+    if data <> invalid then return { data: data, base: "pkg:/data/", isLive: false }
     return invalid
 end function
 
 function parseObject(text as string) as object
     if text = "" then return invalid
-    data = ParseJson(text)
-    if type(data) <> "roAssociativeArray" then return invalid
-    return data
+    return CleanFeedFile(ParseJson(text))
 end function
 
 function fetchText(url as string) as string

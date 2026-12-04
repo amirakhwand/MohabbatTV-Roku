@@ -6,6 +6,7 @@ this project's logic, not the live API.
 
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -128,6 +129,29 @@ class SyncTests(unittest.TestCase):
         first = self.page("tabs/videos-0.json")
         self.assertEqual(len(first["items"]), PAGE_SIZE)
         self.assertEqual(self.page(first["next"])["next"], "")
+
+    def test_output_passes_the_checks_the_roku_app_makes(self):
+        source = (Path(__file__).parent.parent / "components/FeedValidation.brs").read_text()
+        patterns = re.findall(r'Matches\([\w.]+, "([^"]+)"\)', source)
+        self.assertEqual(len(patterns), 4)
+        title, playlist_id, video_id, path = patterns
+
+        videos = [{"id": f"video-_{i:04}", "title": f"t{i}"} for i in range(PAGE_SIZE + 1)]
+        playlists = [{"id": "PL6CXAORd3Oh_-x", "title": "p", "items": videos}]
+        write_site({"videos": videos, "live": [], "shorts": videos[:1], "playlists": playlists}, self.out)
+        pages = [*self.out.glob("tabs/*.json"), *self.out.glob("playlists/*.json")]
+        for page in (json.loads(p.read_text(encoding="utf-8")) for p in pages):
+            if page["next"]:
+                self.assertRegex(page["next"], path)
+            for item in page["items"]:
+                self.assertRegex(item["titleImage"], title)
+                if item["kind"] == "playlist":
+                    self.assertRegex(item["id"], playlist_id)
+                    self.assertRegex(item["thumbId"], video_id)
+                    self.assertRegex(item["list"], path)
+                else:
+                    self.assertIn(item["kind"], ("video", "short"))
+                    self.assertRegex(item["id"], video_id)
 
     def test_titles_survive_long_text_and_emoji(self):
         for text in ["واژه‌ای " * 60, "🔥🔥", "x" * 500, ""]:
