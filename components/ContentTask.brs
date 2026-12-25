@@ -76,11 +76,17 @@ function buildContent(items as object, base as string) as object
         node.HDPosterUrl = "https://i.ytimg.com/vi/" + thumbId + "/" + thumbFile
         listPath = ""
         if item.list <> invalid then listPath = item.list
+        streamUrl = ""
+        if item.streamUrl <> invalid then streamUrl = item.streamUrl
+        streamFormat = "mp4"
+        if item.streamFormat <> invalid and item.streamFormat <> "" then streamFormat = item.streamFormat
         node.addFields({
             itemId: item.id,
             kind: item.kind,
             titleUri: base + item.titleImage,
-            listPath: listPath
+            listPath: listPath,
+            streamUrl: streamUrl,
+            streamFormat: streamFormat
         })
     end for
     return root

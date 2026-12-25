@@ -4,3 +4,9 @@
 function FeedBaseUrl() as string
     return "https://amirakhwand.github.io/MohabbatTV-Roku/"
 end function
+
+' Public Cloudflare R2 base URL for mirrored MP4 streams, ending in "/".
+' Used as a fallback for deep links when an item does not carry a full streamUrl.
+function StreamBaseUrl() as string
+    return ""
+end function

@@ -27,7 +27,17 @@ function IsFeedItem(item as dynamic) as boolean
     if item.kind = "playlist"
         return Matches(item.id, "^[A-Za-z0-9_-]+$") and IsVideoId(item.thumbId) and IsListPath(item.list)
     end if
+    if item.streamUrl <> invalid and item.streamUrl <> ""
+        if not IsStreamUrl(item.streamUrl) then return false
+    end if
+    if item.streamFormat <> invalid and item.streamFormat <> ""
+        if item.streamFormat <> "mp4" and item.streamFormat <> "hls" then return false
+    end if
     return (item.kind = "video" or item.kind = "short") and IsVideoId(item.id)
+end function
+
+function IsStreamUrl(value as dynamic) as boolean
+    return Matches(value, "^https://[^\s]+$")
 end function
 
 function IsVideoId(value as dynamic) as boolean

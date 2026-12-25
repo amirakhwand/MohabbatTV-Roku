@@ -133,12 +133,13 @@ class SyncTests(unittest.TestCase):
     def test_output_passes_the_checks_the_roku_app_makes(self):
         source = (Path(__file__).parent.parent / "components/FeedValidation.brs").read_text()
         patterns = re.findall(r'Matches\([\w.]+, "([^"]+)"\)', source)
-        self.assertEqual(len(patterns), 4)
-        title, playlist_id, video_id, path = patterns
+        self.assertEqual(len(patterns), 5)
+        title, playlist_id, stream_url, video_id, path = patterns
 
         videos = [{"id": f"video-_{i:04}", "title": f"t{i}"} for i in range(PAGE_SIZE + 1)]
+        streams = {v["id"]: f"https://media.example.com/videos/{v['id']}.mp4" for v in videos}
         playlists = [{"id": "PL6CXAORd3Oh_-x", "title": "p", "items": videos}]
-        write_site({"videos": videos, "live": [], "shorts": videos[:1], "playlists": playlists}, self.out)
+        write_site({"videos": videos, "live": [], "shorts": videos[:1], "playlists": playlists}, self.out, streams=streams)
         pages = [*self.out.glob("tabs/*.json"), *self.out.glob("playlists/*.json")]
         for page in (json.loads(p.read_text(encoding="utf-8")) for p in pages):
             if page["next"]:
@@ -152,6 +153,24 @@ class SyncTests(unittest.TestCase):
                 else:
                     self.assertIn(item["kind"], ("video", "short"))
                     self.assertRegex(item["id"], video_id)
+                    self.assertRegex(item["streamUrl"], stream_url)
+                    self.assertEqual(item["streamFormat"], "mp4")
+
+    def test_streams_filter_keeps_only_mirrored_videos_and_nonempty_playlists(self):
+        model = {
+            "videos": [{"id": "aaaaaaaaaaa", "title": "first"}, {"id": "bbbbbbbbbbb", "title": "second"}],
+            "live": [],
+            "shorts": [],
+            "playlists": [
+                {"id": "PL1", "title": "has mirrored", "items": [{"id": "aaaaaaaaaaa", "title": "first"}]},
+                {"id": "PL2", "title": "none mirrored", "items": [{"id": "bbbbbbbbbbb", "title": "second"}]},
+            ],
+        }
+        streams = {"aaaaaaaaaaa": "https://pub.r2.dev/videos/aaaaaaaaaaa.mp4"}
+        write_site(model, self.out, streams=streams)
+        self.assertEqual([v["id"] for v in self.page("tabs/videos-0.json")["items"]], ["aaaaaaaaaaa"])
+        self.assertEqual(self.page("tabs/videos-0.json")["items"][0]["streamUrl"], streams["aaaaaaaaaaa"])
+        self.assertEqual([p["id"] for p in self.page("tabs/playlists-0.json")["items"]], ["PL1"])
 
     def test_titles_survive_long_text_and_emoji(self):
         for text in ["واژه‌ای " * 60, "🔥🔥", "x" * 500, ""]:

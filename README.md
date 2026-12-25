@@ -1,14 +1,14 @@
 # MohabbatTV for Roku
 
-A Roku app laid out like the [@mohabbattv](https://www.youtube.com/@mohabbattv) YouTube channel, with Videos, Live, Short clips and Playlists tabs. Selecting a video opens it in the official YouTube app on the Roku.
+A Roku Channel Store–ready app laid out like the [@mohabbattv](https://www.youtube.com/@mohabbattv) YouTube channel, with Videos, Live, Short clips and Playlists tabs. Selecting a video plays it directly inside the app using Roku's native `Video` player, and pressing **Back** returns straight to the grid.
 
 ## How updates work
 
 ```
-YouTube API -> scheduled GitHub job -> published data files -> Roku app
+YouTube API -> scheduled GitHub job -> Cloudflare R2 MP4 mirror + GitHub Pages feed -> Roku app
 ```
 
-A GitHub job, scheduled every 15 minutes, asks YouTube for the newest upload. If it has changed, the job rebuilds the data files. The job also does a full rebuild once a day to pick up renamed videos and playlist changes. The app loads fresh data when it starts and checks again every 5 minutes while open. GitHub skips most scheduled runs: in November 2026 the job ran about 3 times a day, typically 7 hours apart and once 26 hours apart. To publish a new video right away, open **Actions > Sync YouTube channel > Run workflow**.
+A GitHub job, scheduled every 15 minutes, asks YouTube for the newest upload. When a new video appears (or during daily rebuilds / R2 backfill), it mirrors Roku-compatible H.264/AAC MP4 files to Cloudflare R2 and publishes the updated feed JSON with `streamUrl` links. The app loads fresh data when it starts and checks again every 5 minutes while open.
 
 If the data can't be reached, the app shows its last saved copy, or the list bundled with it.
 
@@ -53,9 +53,19 @@ ROKU_IP=192.168.1.50 scripts/install.sh
 
 A Roku holds one developer app at a time. This install method is for your own devices, not for other viewers.
 
-## Publishing on the Roku store
+## Publishing on the Roku Channel Store
 
-This build isn't suitable for the store. It opens YouTube with `roAppManager.LaunchApp`, which Roku no longer documents and is reported to block in store apps. A future Roku update could also stop it working. A store version would need to play videos inside the app, from files you host outside YouTube.
+This build uses Roku's native `Video` player (no forbidden `LaunchApp` or port `8060` calls), declares `supports_input_launch=1`, handles cold and warm `roInput` deep links, fires the `AppLaunchComplete` beacon, and monitors low-memory warnings via `roAppMemoryMonitor`.
+
+To connect your Cloudflare R2 bucket for automated MP4 mirroring, add these GitHub repository secrets under **Settings > Secrets and variables > Actions**:
+
+- `R2_ACCOUNT_ID`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+- `R2_BUCKET` (e.g., `mohabbattv-videos`)
+- `R2_PUBLIC_URL` (e.g., `https://pub-xxxx.r2.dev` or your custom domain)
+
+Then run **Actions > Sync YouTube channel > Run workflow** to mirror the videos and publish `streamUrl` links.
 
 ## Project layout
 

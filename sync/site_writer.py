@@ -44,15 +44,21 @@ def _write_pages(items, folder, prefix, out):
         )
 
 
-def _video_items(videos, kind, out, used):
+def _video_items(videos, kind, out, used, streams=None):
     card = SHORT_CARD if kind == "short" else CARD
-    return [
-        {"id": v["id"], "kind": kind, "titleImage": _title_image(v["title"], card, out, used)}
-        for v in videos
-    ]
+    items = []
+    for v in videos:
+        if streams is not None and v["id"] not in streams:
+            continue
+        entry = {"id": v["id"], "kind": kind, "titleImage": _title_image(v["title"], card, out, used)}
+        if streams is not None:
+            entry["streamUrl"] = streams[v["id"]]
+            entry["streamFormat"] = "mp4"
+        items.append(entry)
+    return items
 
 
-def write_site(model, out):
+def write_site(model, out, streams=None):
     out = Path(out)
     for folder in ("tabs", "playlists"):
         shutil.rmtree(out / folder, ignore_errors=True)
@@ -60,21 +66,22 @@ def write_site(model, out):
     (out / "titles").mkdir(parents=True, exist_ok=True)
 
     used = set()
-    _write_pages(_video_items(model["videos"], "video", out, used), "tabs", "videos", out)
-    _write_pages(_video_items(model["live"], "video", out, used), "tabs", "live", out)
-    _write_pages(_video_items(model["shorts"], "short", out, used), "tabs", "shorts", out)
+    _write_pages(_video_items(model["videos"], "video", out, used, streams), "tabs", "videos", out)
+    _write_pages(_video_items(model["live"], "video", out, used, streams), "tabs", "live", out)
+    _write_pages(_video_items(model["shorts"], "short", out, used, streams), "tabs", "shorts", out)
 
     playlists = []
     for playlist in model["playlists"]:
-        if not playlist["items"]:
+        pl_items = _video_items(playlist["items"], "video", out, used, streams)
+        if not pl_items:
             continue
         prefix = playlist["id"]
-        _write_pages(_video_items(playlist["items"], "video", out, used), "playlists", prefix, out)
+        _write_pages(pl_items, "playlists", prefix, out)
         playlists.append({
             "id": playlist["id"],
             "kind": "playlist",
             "titleImage": _title_image(playlist["title"], CARD, out, used),
-            "thumbId": playlist["items"][0]["id"],
+            "thumbId": pl_items[0]["id"],
             "list": f"playlists/{prefix}-0.json",
         })
     _write_pages(playlists, "tabs", "playlists", out)
@@ -84,7 +91,7 @@ def write_site(model, out):
             image.unlink()
 
     version = hashlib.sha256(
-        json.dumps(model, ensure_ascii=False, sort_keys=True).encode()
+        json.dumps({"model": model, "streams": streams}, ensure_ascii=False, sort_keys=True).encode()
     ).hexdigest()[:16]
     (out / "feed.json").write_text(json.dumps({"version": version}), encoding="utf-8")
     return version

@@ -13,6 +13,8 @@ sub init()
     m.frontBackdrop = 0
     m.backdropUri = ""
     m.toast = m.top.findNode("toast")
+    m.playerLayer = m.top.findNode("playerLayer")
+    m.video = m.top.findNode("video")
     m.holdTimer = m.top.findNode("holdTimer")
     buildTabs()
 
@@ -22,10 +24,11 @@ sub init()
     m.focusArea = "tabs"
     m.startOnVideos = true
     m.requestId = 0
-    m.launchId = 0
     m.loading = false
     m.loadFailed = false
-    m.launching = false
+    m.playing = false
+    m.launchSignaled = false
+    m.pendingDeepLink = invalid
     m.listPath = ""
     m.nextPath = ""
     m.version = ""
@@ -34,6 +37,7 @@ sub init()
 
     m.grid.observeField("itemSelected", "onItemSelected")
     m.grid.observeField("itemFocused", "onItemFocused")
+    m.video.observeField("state", "onVideoStateChanged")
     for each backdrop in m.backdrops
         backdrop.observeField("loadStatus", "onBackdropLoaded")
     end for
@@ -92,7 +96,7 @@ sub drawTabs()
 end sub
 
 sub selectTab(index as integer)
-    if not m.launching and m.toast.visible then hideToast()
+    if m.toast.visible then hideToast()
     m.tab = index
     drawTabs()
     configureGrid(m.tabNames[index] = "shorts")
@@ -191,6 +195,7 @@ sub onListLoaded(event as object)
         m.loadFailed = (task.content = invalid)
         showMessage()
         if m.focusArea = "grid" and not m.inPlaylist then focusTabs()
+        signalLaunchComplete()
         return
     end if
 
@@ -198,16 +203,24 @@ sub onListLoaded(event as object)
     m.grid.content = task.content
     m.topRow = 0
     m.grid.jumpToItem = 0
-    if m.startOnVideos or m.focusArea = "grid" then focusGrid()
+    if not m.playing and (m.startOnVideos or m.focusArea = "grid") then focusGrid()
     m.startOnVideos = false
     updateBackdrop()
     updateMore()
+    signalLaunchComplete()
+    tryPendingDeepLink()
+end sub
+
+sub signalLaunchComplete()
+    if m.launchSignaled then return
+    m.launchSignaled = true
+    m.top.signalBeacon("AppLaunchComplete")
 end sub
 
 ' Viewers deep in a list keep their place. They get the new list on their next
 ' tab change, because every tab change loads fresh data.
 function canRefresh() as boolean
-    return not m.inPlaylist and not m.loading and contentCount() > 0 and m.grid.itemFocused < 30
+    return not m.playing and not m.inPlaylist and not m.loading and contentCount() > 0 and m.grid.itemFocused < 30
 end function
 
 sub applyRefresh(task as object)
@@ -286,12 +299,12 @@ sub onItemSelected()
     if item.kind = "playlist"
         openPlaylist(item)
     else
-        launchVideo(item.itemId)
+        playItem(item)
     end if
 end sub
 
 sub openPlaylist(item as object)
-    if not m.launching and m.toast.visible then hideToast()
+    if m.toast.visible then hideToast()
     m.saved = { content: m.grid.content, focus: m.grid.itemFocused, nextPath: m.nextPath, listPath: m.listPath }
     m.inPlaylist = true
     m.top.findNode("playlistTitle").uri = item.titleUri
@@ -385,30 +398,64 @@ end sub
 
 ' ---------- Playback ----------
 
-sub launchVideo(videoId as string)
-    if m.launching then return
-    m.launching = true
-    m.launchId = m.launchId + 1
-    showToast("opening")
-    task = CreateObject("roSGNode", "LaunchTask")
-    task.videoId = videoId
-    if not m.inPlaylist and m.tabNames[m.tab] = "live"
-        task.mediaType = "live"
-    else
-        task.mediaType = "shortFormVideo"
+sub playItem(item as object)
+    if item = invalid then return
+    url = item.streamUrl
+    if url = "" and StreamBaseUrl() <> ""
+        url = StreamBaseUrl() + "videos/" + item.itemId + ".mp4"
     end if
-    task.launchId = m.launchId
-    task.observeField("failed", "onLaunchFailed")
-    task.control = "run"
-    m.launchTask = task
+    if url = ""
+        showToast("unavailable")
+        m.top.findNode("toastTimer").control = "start"
+        return
+    end if
+    isLive = (not m.inPlaylist and m.tabNames[m.tab] = "live")
+    playStream(url, item.streamFormat, isLive, item.HDPosterUrl)
 end sub
 
-sub onLaunchFailed(event as object)
-    task = event.getRoSGNode()
-    if task.launchId <> m.launchId then return
-    m.launching = false
-    showToast("launch_error")
-    m.top.findNode("toastTimer").control = "start"
+sub playStream(url as string, streamFormat as string, isLive as boolean, posterUrl as string)
+    hideToast()
+    content = CreateObject("roSGNode", "ContentNode")
+    content.url = url
+    if streamFormat <> ""
+        content.streamFormat = streamFormat
+    else
+        content.streamFormat = "mp4"
+    end if
+    content.live = isLive
+    if posterUrl <> "" then content.HDPosterUrl = posterUrl
+
+    m.playing = true
+    m.video.content = content
+    m.playerLayer.visible = true
+    m.video.setFocus(true)
+    m.video.control = "play"
+end sub
+
+sub closePlayer()
+    if not m.playing then return
+    m.playing = false
+    m.video.control = "stop"
+    m.video.content = invalid
+    m.playerLayer.visible = false
+    if contentCount() > 0
+        focusGrid()
+    else
+        focusTabs()
+    end if
+end sub
+
+sub onVideoStateChanged()
+    if not m.playing then return
+    state = m.video.state
+    if state = "finished"
+        closePlayer()
+    else if state = "error"
+        print "Video playback error: "; m.video.errorCode; " "; m.video.errorMsg
+        closePlayer()
+        showToast("play_error")
+        m.top.findNode("toastTimer").control = "start"
+    end if
 end sub
 
 sub showToast(name as string)
@@ -421,6 +468,48 @@ end sub
 sub hideToast()
     m.toast.visible = false
     updateMore()
+end sub
+
+' ---------- Deep linking & memory ----------
+
+sub onDeepLink()
+    args = m.top.deepLink
+    if type(args) <> "roAssociativeArray" then return
+    contentId = args.contentId
+    if not IsVideoId(contentId) then return
+    m.pendingDeepLink = {
+        contentId: contentId,
+        isLive: (args.mediaType = "live")
+    }
+    tryPendingDeepLink()
+end sub
+
+sub tryPendingDeepLink()
+    if m.pendingDeepLink = invalid then return
+    targetId = m.pendingDeepLink.contentId
+    isLive = m.pendingDeepLink.isLive
+
+    if m.grid.content <> invalid
+        children = m.grid.content.getChildren(-1, 0)
+        for each child in children
+            if child.itemId = targetId and child.streamUrl <> ""
+                m.pendingDeepLink = invalid
+                playStream(child.streamUrl, child.streamFormat, isLive, child.HDPosterUrl)
+                return
+            end if
+        end for
+    end if
+
+    if StreamBaseUrl() <> ""
+        m.pendingDeepLink = invalid
+        url = StreamBaseUrl() + "videos/" + targetId + ".mp4"
+        poster = "https://i.ytimg.com/vi/" + targetId + "/mqdefault.jpg"
+        playStream(url, "mp4", isLive, poster)
+    end if
+end sub
+
+sub onLowMemory()
+    clearBackdrop()
 end sub
 
 ' ---------- Automatic updates ----------
@@ -501,11 +590,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
     m.startOnVideos = false
 
-    if key = "back" and m.launching
-        m.launchId = m.launchId + 1
-        m.launching = false
-        hideToast()
-        return true
+    if m.playing
+        if key = "back"
+            closePlayer()
+            return true
+        end if
+        return false
     end if
 
     if key = "OK" and m.loadFailed

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="MainScene" extends="Scene">
+  <interface>
+    <field id="deepLink" type="assocarray" onChange="onDeepLink" />
+    <field id="lowMemory" type="boolean" alwaysNotify="true" onChange="onLowMemory" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/FeedValidation.brs" />
   <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
   <children>
     <Rectangle width="1920" height="1080" color="0x0B0E10FF" />
@@ -38,9 +44,14 @@
       <Poster id="toastText" width="1000" height="88" />
     </Group>
 
+    <Group id="playerLayer" visible="false">
+      <Rectangle width="1920" height="1080" color="0x000000FF" />
+      <Video id="video" width="1920" height="1080" enableUI="true" enableTrickPlay="true" />
+    </Group>
+
     <Timer id="skeletonTimer" duration="0.3" />
     <Timer id="backdropTimer" duration="0.4" />
-    <Timer id="toastTimer" duration="12" />
+    <Timer id="toastTimer" duration="8" />
     <Timer id="holdTimer" />
     <!-- Checks for changes while the app stays open. Starting the app always loads fresh data. -->
     <Timer id="pollTimer" duration="300" repeat="true" />
