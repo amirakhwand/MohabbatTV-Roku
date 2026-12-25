@@ -8,5 +8,5 @@ end function
 ' Public Cloudflare R2 base URL for mirrored MP4 streams, ending in "/".
 ' Used as a fallback for deep links when an item does not carry a full streamUrl.
 function StreamBaseUrl() as string
-    return ""
+    return "https://pub-0dbce6841bf140bba87691cf92147ed6.r2.dev/"
 end function
