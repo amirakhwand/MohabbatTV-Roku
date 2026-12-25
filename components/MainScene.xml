@@ -21,7 +21,7 @@
     <Group id="playlistHeader" visible="false">
       <Poster uri="pkg:/images/ui/back_hint.png" width="200" height="72" translation="[536,64]" blendColor="0xC8D0D3FF" />
       <!-- Card titles are 408x92. Drawing one at 1.2x makes it the heading. -->
-      <Poster id="playlistTitle" width="490" height="110" translation="[1266,71]" />
+      <Poster id="playlistTitle" width="490" height="110" translation="[1266,71]" loadDisplayMode="scaleToFit" />
       <Poster uri="pkg:/images/ui/playlist.png" width="48" height="48" translation="[1776,76]" />
     </Group>
 

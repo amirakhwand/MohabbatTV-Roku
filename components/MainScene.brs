@@ -22,6 +22,7 @@ sub init()
     m.focusArea = "tabs"
     m.startOnVideos = true
     m.requestId = 0
+    m.launchId = 0
     m.loading = false
     m.loadFailed = false
     m.launching = false
@@ -91,6 +92,7 @@ sub drawTabs()
 end sub
 
 sub selectTab(index as integer)
+    if not m.launching and m.toast.visible then hideToast()
     m.tab = index
     drawTabs()
     configureGrid(m.tabNames[index] = "shorts")
@@ -244,7 +246,9 @@ end sub
 ' The arrow that shows the list continues below the last visible row.
 sub updateMore()
     lastRow = (contentCount() - 1) \ m.columns
-    row = m.grid.itemFocused \ m.columns
+    focused = m.grid.itemFocused
+    if focused < 0 then focused = 0
+    row = focused \ m.columns
     ' The grid scrolls only when focus leaves the visible rows.
     if row < m.topRow then m.topRow = row
     if row > m.topRow + m.rows - 1 then m.topRow = row - m.rows + 1
@@ -287,6 +291,7 @@ sub onItemSelected()
 end sub
 
 sub openPlaylist(item as object)
+    if not m.launching and m.toast.visible then hideToast()
     m.saved = { content: m.grid.content, focus: m.grid.itemFocused, nextPath: m.nextPath, listPath: m.listPath }
     m.inPlaylist = true
     m.top.findNode("playlistTitle").uri = item.titleUri
@@ -383,15 +388,24 @@ end sub
 sub launchVideo(videoId as string)
     if m.launching then return
     m.launching = true
+    m.launchId = m.launchId + 1
     showToast("opening")
     task = CreateObject("roSGNode", "LaunchTask")
     task.videoId = videoId
+    if not m.inPlaylist and m.tabNames[m.tab] = "live"
+        task.mediaType = "live"
+    else
+        task.mediaType = "shortFormVideo"
+    end if
+    task.launchId = m.launchId
     task.observeField("failed", "onLaunchFailed")
     task.control = "run"
     m.launchTask = task
 end sub
 
-sub onLaunchFailed()
+sub onLaunchFailed(event as object)
+    task = event.getRoSGNode()
+    if task.launchId <> m.launchId then return
     m.launching = false
     showToast("launch_error")
     m.top.findNode("toastTimer").control = "start"
@@ -486,6 +500,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
     m.holdTimer.control = "stop"
     if not press then return false
     m.startOnVideos = false
+
+    if key = "back" and m.launching
+        m.launchId = m.launchId + 1
+        m.launching = false
+        hideToast()
+        return true
+    end if
 
     if key = "OK" and m.loadFailed
         loadList(m.listPath, "replace")

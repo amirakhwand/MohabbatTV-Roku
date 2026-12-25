@@ -2,6 +2,8 @@
 <component name="LaunchTask" extends="Task">
   <interface>
     <field id="videoId" type="string" />
+    <field id="mediaType" type="string" value="shortFormVideo" />
+    <field id="launchId" type="integer" />
     <!-- Set only if the request fails; on success Roku switches to YouTube. -->
     <field id="failed" type="boolean" alwaysNotify="true" />
   </interface>

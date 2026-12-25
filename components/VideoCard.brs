@@ -9,9 +9,19 @@ end sub
 
 sub onContent()
     content = m.top.itemContent
-    if content = invalid then return
-    m.thumb.uri = content.HDPosterUrl
-    m.title.uri = content.titleUri
+    if content = invalid
+        m.thumb.uri = ""
+        m.title.uri = ""
+        return
+    end if
+    if m.thumb.uri <> content.HDPosterUrl
+        m.thumb.uri = ""
+        m.thumb.uri = content.HDPosterUrl
+    end if
+    if m.title.uri <> content.titleUri
+        m.title.uri = ""
+        m.title.uri = content.titleUri
+    end if
     badge = "play"
     if content.kind = "playlist" then badge = "list"
     m.badge.uri = "pkg:/images/ui/badge_" + badge + ".png"
@@ -20,8 +30,10 @@ end sub
 sub onFocus()
     if m.top.gridHasFocus
         m.focusMarks.opacity = m.top.focusPercent
+        m.title.opacity = 0.78 + 0.22 * m.top.focusPercent
     else
         m.focusMarks.opacity = 0
+        m.title.opacity = 0.82
     end if
 end sub
 
