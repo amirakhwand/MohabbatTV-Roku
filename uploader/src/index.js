@@ -5,7 +5,6 @@
 //      then triggers the Roku feed sync automatically.
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
-const COOKIE_NAME = "mtv_session";
 const YT_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
 
 function json(data, status = 200, headers = {}) {
@@ -13,34 +12,6 @@ function json(data, status = 200, headers = {}) {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...headers },
   });
-}
-
-async function hmacHex(secret, message) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function timingSafeEqual(a, b) {
-  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
-async function isAuthenticated(request, env) {
-  if (!env.UPLOAD_PASSCODE) return false;
-  const cookieHeader = request.headers.get("Cookie") || "";
-  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`));
-  if (!match) return false;
-  const expected = await hmacHex(env.UPLOAD_PASSCODE, "mohabbattv-admin-v1");
-  return timingSafeEqual(match[1], expected);
 }
 
 async function getYouTubeConfig(env) {
@@ -103,16 +74,13 @@ export default {
     const origin = url.origin;
 
     if (path === "/" && request.method === "GET") {
-      const authed = await isAuthenticated(request, env);
-      const yt = authed ? await getYouTubeConfig(env) : { refreshToken: "" };
-      return new Response(renderMainHtml(authed, Boolean(yt.refreshToken)), {
+      const yt = await getYouTubeConfig(env);
+      return new Response(renderMainHtml(Boolean(yt.refreshToken)), {
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
       });
     }
 
     if (path === "/admin" && request.method === "GET") {
-      const authed = await isAuthenticated(request, env);
-      if (!authed) return Response.redirect(`${origin}/`, 302);
       const yt = await getYouTubeConfig(env);
       return new Response(
         renderAdminHtml(origin, Boolean(yt.clientId && yt.clientSecret), Boolean(yt.refreshToken), url.searchParams.get("msg") || ""),
@@ -121,8 +89,6 @@ export default {
     }
 
     if (path === "/oauth/callback" && request.method === "GET") {
-      const authed = await isAuthenticated(request, env);
-      if (!authed) return Response.redirect(`${origin}/`, 302);
       const code = url.searchParams.get("code");
       const err = url.searchParams.get("error");
       if (err || !code) {
@@ -147,28 +113,6 @@ export default {
       }
       await env.CONFIG.put("yt_refresh_token", tokenData.refresh_token);
       return Response.redirect(`${origin}/admin?msg=${encodeURIComponent("YouTube connected successfully!")}`, 302);
-    }
-
-    if (path === "/api/login" && request.method === "POST") {
-      if (!env.UPLOAD_PASSCODE) return json({ error: "Server passcode not configured" }, 500);
-      const body = await request.json().catch(() => ({}));
-      if (!timingSafeEqual(String(body.passcode || ""), env.UPLOAD_PASSCODE)) {
-        return json({ error: "Incorrect passcode / رمز اشتباه است" }, 401);
-      }
-      const token = await hmacHex(env.UPLOAD_PASSCODE, "mohabbattv-admin-v1");
-      return json({ ok: true }, 200, {
-        "Set-Cookie": `${COOKIE_NAME}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`,
-      });
-    }
-
-    if (path === "/api/logout" && request.method === "POST") {
-      return json({ ok: true }, 200, {
-        "Set-Cookie": `${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
-      });
-    }
-
-    if (path.startsWith("/api/")) {
-      if (!(await isAuthenticated(request, env))) return json({ error: "Unauthorized" }, 401);
     }
 
     if (path === "/api/admin/youtube-creds" && request.method === "POST") {
@@ -348,7 +292,7 @@ export default {
   },
 };
 
-function renderMainHtml(authed, ytConnected) {
+function renderMainHtml(ytConnected) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -830,32 +774,13 @@ function renderMainHtml(authed, ytConnected) {
           <p class="brand-sub">ارسال ویدیو به یوتیوب و روکو</p>
         </div>
       </div>
-      ${authed ? `<a href="/admin" class="icon-btn" aria-label="Admin Setup" title="Admin Setup">
+      <a href="/admin" class="icon-btn" aria-label="Admin Setup" title="Admin Setup">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </a>` : ""}
+      </a>
     </header>
 
-    <!-- Login View -->
-    <section id="loginCard" class="card ${authed ? "hidden" : ""}" aria-label="Sign in">
-      <form id="loginForm" novalidate>
-        <label class="field-label" for="passcode">
-          <span>Passcode</span>
-          <span class="fa">رمز ورود</span>
-        </label>
-        <input id="passcode" class="text-input" type="password" placeholder="Enter passcode" autocomplete="current-password" required />
-        <div id="loginErr" class="inline-err hidden" role="alert"></div>
-        <button type="submit" class="cta-btn" style="margin-top:20px;">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span class="cta-text">
-            <span class="cta-en">Unlock Publisher</span>
-            <span class="cta-fa">ورود به بخش ارسال ویدیو</span>
-          </span>
-        </button>
-      </form>
-    </section>
-
     <!-- Main 2-Step Publisher -->
-    <div id="publisherArea" class="${authed ? "" : "hidden"}">
+    <div id="publisherArea">
       <div class="stepper" aria-label="Upload steps">
         <div id="step1Chip" class="step-chip active">
           <span class="step-num">1</span>
@@ -949,18 +874,11 @@ function renderMainHtml(authed, ytConnected) {
           </button>
         </div>
       </section>
-
-      <div class="footer-meta">
-        <a href="#" id="logoutLink">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          <span>Sign Out</span>
-        </a>
-      </div>
     </div>
   </main>
 
   <!-- Sticky Bottom Publish CTA -->
-  <div id="stickyBar" class="sticky-bar ${authed ? "" : "hidden"}">
+  <div id="stickyBar" class="sticky-bar">
     <div class="sticky-inner">
       <button id="publishBtn" type="button" class="cta-btn" disabled>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
@@ -1004,32 +922,6 @@ function renderMainHtml(authed, ytConnected) {
         s1.className = "step-chip active";
         s2.className = "step-chip";
       }
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const err = document.getElementById("loginErr");
-      err.classList.add("hidden");
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode: document.getElementById("passcode").value }),
-      });
-      if (res.ok) {
-        location.reload();
-      } else {
-        err.textContent = "Incorrect passcode / رمز اشتباه است";
-        err.classList.remove("hidden");
-      }
-    });
-
-    const logoutLink = document.getElementById("logoutLink");
-    if (logoutLink) {
-      logoutLink.addEventListener("click", async (e) => {
-        e.preventDefault();
-        await fetch("/api/logout", { method: "POST" });
-        location.reload();
-      });
     }
 
     const fileInput = document.getElementById("fileInput");
