@@ -16,6 +16,12 @@
       "bucket_name": "mohabbattv-videos"
     }
   ],
+  "kv_namespaces": [
+    {
+      "binding": "CONFIG",
+      "id": "b353350db96346ddb431ebe68f11bd83"
+    }
+  ],
   "vars": {
     "R2_PUBLIC_URL": "https://pub-0dbce6841bf140bba87691cf92147ed6.r2.dev",
     "GITHUB_REPO": "amirakhwand/MohabbatTV-Roku",
